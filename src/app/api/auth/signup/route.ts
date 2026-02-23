@@ -40,8 +40,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ user: { id: user.id, email: user.email } });
   } catch (e) {
     console.error("Signup error:", e);
+    const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json(
-      { error: "Something went wrong" },
+      { error: msg },
       { status: 500 }
     );
   }
