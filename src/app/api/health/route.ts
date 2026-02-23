@@ -1,51 +1,35 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@libsql/client";
-import { PrismaClient } from "@prisma/client";
-import { PrismaLibSQL } from "@prisma/adapter-libsql";
 
 export async function GET() {
-  const tursoUrl = process.env.TURSO_DATABASE_URL;
-  const tursoToken = process.env.TURSO_AUTH_TOKEN;
-  const dbUrl = process.env.DATABASE_URL;
+  const tursoUrl = process.env.TURSO_DATABASE_URL ?? "";
+  const tursoToken = process.env.TURSO_AUTH_TOKEN ?? "";
 
   const info: Record<string, unknown> = {
-    hasTursoUrl: !!tursoUrl,
-    tursoUrlPrefix: tursoUrl ? tursoUrl.substring(0, 30) + "..." : "MISSING",
-    hasTursoToken: !!tursoToken,
-    tokenLength: tursoToken ? tursoToken.length : 0,
-    databaseUrl: dbUrl,
+    tursoUrlFull: tursoUrl,
+    tursoUrlLength: tursoUrl.length,
+    tursoUrlBytes: Array.from(tursoUrl).map(c => c.charCodeAt(0)),
+    tokenLength: tursoToken.length,
+    tokenLastChars: tursoToken.slice(-5),
   };
 
-  // Test 1: Raw libsql client
+  // Try with trimmed URL
+  const trimmedUrl = tursoUrl.trim();
+  const trimmedToken = tursoToken.trim();
+  info.trimmedUrlLength = trimmedUrl.length;
+  info.trimmedTokenLength = trimmedToken.length;
+
   try {
     const client = createClient({
-      url: tursoUrl!,
-      authToken: tursoToken,
+      url: trimmedUrl,
+      authToken: trimmedToken,
     });
     const result = await client.execute("SELECT COUNT(*) as cnt FROM Provider");
-    info.rawLibsqlCount = result.rows[0]?.cnt;
-    info.rawLibsqlOk = true;
+    info.count = result.rows[0]?.cnt;
+    info.ok = true;
     client.close();
   } catch (e) {
-    info.rawLibsqlError = e instanceof Error ? e.message : String(e);
-  }
-
-  // Test 2: Prisma with adapter
-  try {
-    const adapter = new PrismaLibSQL({
-      url: tursoUrl!,
-      authToken: tursoToken,
-    });
-    info.adapterCreated = true;
-
-    const prisma = new PrismaClient({ adapter } as never);
-    const count = await prisma.provider.count();
-    info.prismaCount = count;
-    info.prismaOk = true;
-    await prisma.$disconnect();
-  } catch (e) {
-    info.prismaError = e instanceof Error ? e.message : String(e);
-    info.prismaErrorName = e instanceof Error ? e.constructor.name : undefined;
+    info.error = e instanceof Error ? e.message : String(e);
   }
 
   return NextResponse.json(info);
