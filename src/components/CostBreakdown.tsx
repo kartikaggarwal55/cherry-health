@@ -1,5 +1,8 @@
+import Link from "next/link";
+
 interface CostBreakdownProps {
   negotiatedRate: number;
+  medicareRate?: number;
   deductiblePortion: number;
   coinsurancePortion: number;
   insurancePays: number;
@@ -12,6 +15,7 @@ function fmt(n: number) {
 
 export default function CostBreakdown({
   negotiatedRate,
+  medicareRate,
   deductiblePortion,
   coinsurancePortion,
   insurancePays,
@@ -37,11 +41,34 @@ export default function CostBreakdown({
       </summary>
 
       <div className="mt-3 space-y-2 text-sm">
-        <div className="flex justify-between text-gray-600">
-          <span>Negotiated rate</span>
-          <span>{fmt(negotiatedRate)}</span>
-        </div>
-        <hr className="border-gray-100" />
+        {medicareRate != null && medicareRate > 0 && (
+          <>
+            <div className="flex justify-between text-gray-500">
+              <span>Medicare rate</span>
+              <span>{fmt(medicareRate)}</span>
+            </div>
+            <div className="flex justify-between text-gray-600">
+              <span>Estimated negotiated rate</span>
+              <span className="font-medium">{fmt(negotiatedRate)}</span>
+            </div>
+            <div className="text-[11px] text-gray-400 -mt-1">
+              Facility multiplier applied &middot;{" "}
+              <Link href="/methodology" className="underline hover:text-gray-500">
+                How we estimate
+              </Link>
+            </div>
+            <hr className="border-gray-100" />
+          </>
+        )}
+        {(!medicareRate || medicareRate <= 0) && (
+          <>
+            <div className="flex justify-between text-gray-600">
+              <span>Negotiated rate</span>
+              <span>{fmt(negotiatedRate)}</span>
+            </div>
+            <hr className="border-gray-100" />
+          </>
+        )}
         <div className="flex justify-between text-gray-600">
           <span>Applied to deductible</span>
           <span>{fmt(deductiblePortion)}</span>

@@ -41,8 +41,16 @@ export default async function ResultsPage({ searchParams }: ResultsPageProps) {
     include: { provider: true },
   });
 
+  // Determine Medicare rate for this service based on provider facility type
   const results = pricingRows
     .map((row) => {
+      const isFacility = ["Hospital", "Ambulatory Surgery"].includes(
+        row.provider.facilityType
+      );
+      const medicareRate = isFacility
+        ? (service.medicareFacilityRate ?? undefined)
+        : (service.medicareNonFacilityRate ?? undefined);
+
       const breakdown = calculateCost(
         {
           deductible: plan.deductible,
@@ -56,6 +64,7 @@ export default async function ResultsPage({ searchParams }: ResultsPageProps) {
 
       return {
         provider: row.provider,
+        medicareRate,
         ...breakdown,
       };
     })
@@ -87,6 +96,12 @@ export default async function ResultsPage({ searchParams }: ResultsPageProps) {
           {plan.coinsurance}% &middot; OOP remaining: $
           {plan.oopRemaining.toLocaleString()}
         </div>
+        <p className="mt-2 text-xs text-gray-400">
+          Estimates based on Medicare fee schedule &times; facility multiplier.{" "}
+          <Link href="/methodology" className="text-red-500 hover:text-red-600 underline">
+            How are prices estimated?
+          </Link>
+        </p>
       </div>
 
       <div className="space-y-4">
@@ -95,6 +110,7 @@ export default async function ResultsPage({ searchParams }: ResultsPageProps) {
             key={result.provider.id}
             provider={result.provider}
             negotiatedRate={result.negotiatedRate}
+            medicareRate={result.medicareRate}
             userPays={result.userPays}
             deductiblePortion={result.deductiblePortion}
             coinsurancePortion={result.coinsurancePortion}
@@ -107,9 +123,13 @@ export default async function ResultsPage({ searchParams }: ResultsPageProps) {
 
       <footer className="mt-12 border-t border-gray-200 pt-6 pb-8">
         <p className="text-xs text-gray-400 text-center">
-          These are estimates only and do not guarantee actual costs. Actual
-          charges may vary based on the specific services rendered and your
-          plan&apos;s terms. Always verify with your insurance provider.
+          These are estimates based on Medicare fee schedules and do not
+          guarantee actual costs. Actual charges may vary based on the specific
+          services rendered and your plan&apos;s terms. Always verify with your
+          insurance provider.{" "}
+          <Link href="/methodology" className="underline hover:text-gray-500">
+            Learn about our methodology
+          </Link>
         </p>
       </footer>
     </div>

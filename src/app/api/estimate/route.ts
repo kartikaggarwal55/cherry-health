@@ -35,6 +35,13 @@ export async function GET(req: NextRequest) {
   });
 
   const results = pricingRows.map((row) => {
+    const isFacility = ["Hospital", "Ambulatory Surgery"].includes(
+      row.provider.facilityType
+    );
+    const medicareRate = isFacility
+      ? row.service.medicareFacilityRate
+      : row.service.medicareNonFacilityRate;
+
     const breakdown = calculateCost(
       {
         deductible: plan.deductible,
@@ -53,11 +60,19 @@ export async function GET(req: NextRequest) {
         location: row.provider.location,
         facilityType: row.provider.facilityType,
         cmsStarRating: row.provider.cmsStarRating,
+        hospitalType: row.provider.hospitalType,
+        ownership: row.provider.ownership,
+        emergencyServices: row.provider.emergencyServices,
+        mortalityRating: row.provider.mortalityRating,
+        safetyRating: row.provider.safetyRating,
+        readmissionRating: row.provider.readmissionRating,
+        patientExpRating: row.provider.patientExpRating,
       },
       service: {
         name: row.service.name,
         cptCode: row.service.cptCode,
       },
+      medicareRate,
       ...breakdown,
     };
   });

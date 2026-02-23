@@ -1,14 +1,24 @@
 import Card from "@/components/ui/Card";
 import CostBreakdown from "@/components/CostBreakdown";
 
+interface ProviderData {
+  name: string;
+  location: string;
+  facilityType: string;
+  cmsStarRating: number;
+  hospitalType?: string | null;
+  ownership?: string | null;
+  emergencyServices?: boolean;
+  mortalityRating?: string | null;
+  safetyRating?: string | null;
+  readmissionRating?: string | null;
+  patientExpRating?: string | null;
+}
+
 interface ProviderCardProps {
-  provider: {
-    name: string;
-    location: string;
-    facilityType: string;
-    cmsStarRating: number;
-  };
+  provider: ProviderData;
   negotiatedRate: number;
+  medicareRate?: number;
   userPays: number;
   deductiblePortion: number;
   coinsurancePortion: number;
@@ -36,9 +46,58 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
+function ratingColor(rating: string | null | undefined, invertForReadmission = false) {
+  if (!rating) return "bg-gray-100 text-gray-500";
+  const isGood = invertForReadmission
+    ? rating === "Below" // lower readmission = better
+    : rating === "Above";
+  const isBad = invertForReadmission
+    ? rating === "Above"
+    : rating === "Below";
+  if (isGood) return "bg-green-50 text-green-700";
+  if (isBad) return "bg-red-50 text-red-700";
+  return "bg-gray-100 text-gray-600";
+}
+
+function ratingLabel(rating: string | null | undefined) {
+  if (!rating) return "N/A";
+  if (rating === "Above") return "Above Avg";
+  if (rating === "Below") return "Below Avg";
+  return "Average";
+}
+
+function QualityBadge({
+  label,
+  rating,
+  invert = false,
+}: {
+  label: string;
+  rating: string | null | undefined;
+  invert?: boolean;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded ${ratingColor(rating, invert)}`}
+      title={`${label}: ${ratingLabel(rating)}`}
+    >
+      <span className="text-gray-400">{label}:</span> {ratingLabel(rating)}
+    </span>
+  );
+}
+
+function ownershipLabel(ownership: string | null | undefined): string | null {
+  if (!ownership) return null;
+  const lower = ownership.toLowerCase();
+  if (lower.includes("non-profit") || lower.includes("voluntary")) return "Non-profit";
+  if (lower.includes("proprietary")) return "For-profit";
+  if (lower.includes("government")) return "Government";
+  return ownership.split(" - ")[0];
+}
+
 export default function ProviderCard({
   provider,
   negotiatedRate,
+  medicareRate,
   userPays,
   deductiblePortion,
   coinsurancePortion,
@@ -46,6 +105,9 @@ export default function ProviderCard({
   oopLimitApplied,
   rank,
 }: ProviderCardProps) {
+  const hasQualityData = provider.mortalityRating || provider.safetyRating || provider.readmissionRating || provider.patientExpRating;
+  const ownership = ownershipLabel(provider.ownership);
+
   return (
     <Card
       className={
@@ -67,12 +129,31 @@ export default function ProviderCard({
             {provider.name}
           </h3>
           <p className="text-sm text-gray-500">{provider.location}</p>
-          <div className="flex items-center gap-3 mt-2">
+          <div className="flex items-center gap-3 mt-2 flex-wrap">
             <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">
               {provider.facilityType}
             </span>
             <StarRating rating={provider.cmsStarRating} />
+            {ownership && (
+              <span className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded">
+                {ownership}
+              </span>
+            )}
+            {provider.emergencyServices && (
+              <span className="text-xs bg-orange-50 text-orange-600 px-2 py-1 rounded font-medium">
+                ER
+              </span>
+            )}
           </div>
+
+          {hasQualityData && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              <QualityBadge label="Mortality" rating={provider.mortalityRating} />
+              <QualityBadge label="Safety" rating={provider.safetyRating} />
+              <QualityBadge label="Readmission" rating={provider.readmissionRating} invert />
+              <QualityBadge label="Experience" rating={provider.patientExpRating} />
+            </div>
+          )}
         </div>
 
         <div className="text-right sm:text-right">
@@ -90,11 +171,87 @@ export default function ProviderCard({
 
       <CostBreakdown
         negotiatedRate={negotiatedRate}
+        medicareRate={medicareRate}
         deductiblePortion={deductiblePortion}
         coinsurancePortion={coinsurancePortion}
         insurancePays={insurancePays}
         userPays={userPays}
       />
+
+      {hasQualityData && (
+        <details className="mt-3 group">
+          <summary className="text-sm text-blue-600 cursor-pointer hover:text-blue-700 font-medium list-none flex items-center gap-1">
+            <svg
+              className="w-4 h-4 transition-transform group-open:rotate-90"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 5l7 7-7 7"
+              />
+            </svg>
+            View hospital quality data
+          </summary>
+
+          <div className="mt-3 space-y-2 text-sm bg-gray-50 rounded-lg p-4">
+            <div className="flex justify-between">
+              <span className="text-gray-600">CMS Overall Rating</span>
+              <span className="font-medium">
+                {"★".repeat(Math.round(provider.cmsStarRating))}
+                {"☆".repeat(5 - Math.round(provider.cmsStarRating))}
+                {" "}({provider.cmsStarRating}/5)
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Mortality</span>
+              <span className={`font-medium ${provider.mortalityRating === "Above" ? "text-green-600" : provider.mortalityRating === "Below" ? "text-red-600" : "text-gray-600"}`}>
+                {provider.mortalityRating === "Same" ? "Same as national average" : provider.mortalityRating === "Above" ? "Above national average" : provider.mortalityRating === "Below" ? "Below national average" : "N/A"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Safety of Care</span>
+              <span className={`font-medium ${provider.safetyRating === "Above" ? "text-green-600" : provider.safetyRating === "Below" ? "text-red-600" : "text-gray-600"}`}>
+                {provider.safetyRating === "Same" ? "Same as national average" : provider.safetyRating === "Above" ? "Above national average" : provider.safetyRating === "Below" ? "Below national average" : "N/A"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Readmission Rate</span>
+              <span className={`font-medium ${provider.readmissionRating === "Below" ? "text-green-600" : provider.readmissionRating === "Above" ? "text-red-600" : "text-gray-600"}`}>
+                {provider.readmissionRating === "Same" ? "Same as national average" : provider.readmissionRating === "Below" ? "Below national average (good)" : provider.readmissionRating === "Above" ? "Above national average" : "N/A"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Patient Experience</span>
+              <span className={`font-medium ${provider.patientExpRating === "Above" ? "text-green-600" : provider.patientExpRating === "Below" ? "text-red-600" : "text-gray-600"}`}>
+                {provider.patientExpRating === "Same" ? "Same as national average" : provider.patientExpRating === "Above" ? "Above national average" : provider.patientExpRating === "Below" ? "Below national average" : "N/A"}
+              </span>
+            </div>
+            {provider.hospitalType && (
+              <div className="flex justify-between">
+                <span className="text-gray-600">Hospital Type</span>
+                <span className="font-medium">{provider.hospitalType}</span>
+              </div>
+            )}
+            {provider.ownership && (
+              <div className="flex justify-between">
+                <span className="text-gray-600">Ownership</span>
+                <span className="font-medium">{provider.ownership}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-gray-600">Emergency Services</span>
+              <span className="font-medium">{provider.emergencyServices ? "Yes" : "No"}</span>
+            </div>
+            <p className="text-xs text-gray-400 pt-2 border-t border-gray-200">
+              Source: CMS Hospital Compare (data.cms.gov)
+            </p>
+          </div>
+        </details>
+      )}
     </Card>
   );
 }

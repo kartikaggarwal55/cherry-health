@@ -15,6 +15,7 @@ export const ROUTES = {
   SIGNUP: "/signup",
   DASHBOARD: "/dashboard",
   RESULTS: "/results",
+  METHODOLOGY: "/methodology",
 } as const;
 
 export const PROTECTED_ROUTES = ["/dashboard", "/results"];

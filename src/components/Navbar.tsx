@@ -35,6 +35,12 @@ export default function Navbar({ email }: { email?: string }) {
                 >
                   Dashboard
                 </Link>
+                <Link
+                  href="/methodology"
+                  className="text-sm text-gray-600 hover:text-gray-900"
+                >
+                  How it works
+                </Link>
                 <span className="text-sm text-gray-400">{email}</span>
                 <button
                   onClick={handleLogout}

@@ -30,19 +30,29 @@ model InsurancePlan {
 }
 
 model Provider {
-  id            String            @id @default(cuid())
-  name          String
-  location      String
-  facilityType  String
-  cmsStarRating Float
-  pricing       ProviderPricing[]
+  id                String            @id @default(cuid())
+  name              String
+  location          String
+  facilityType      String
+  cmsStarRating     Float
+  cmsFacilityId     String?           @unique
+  hospitalType      String?
+  ownership         String?
+  emergencyServices Boolean           @default(false)
+  mortalityRating   String?
+  safetyRating      String?
+  readmissionRating String?
+  patientExpRating  String?
+  pricing           ProviderPricing[]
 }
 
 model Service {
-  id      String            @id @default(cuid())
-  name    String
-  cptCode String            @unique
-  pricing ProviderPricing[]
+  id                      String            @id @default(cuid())
+  name                    String
+  cptCode                 String            @unique
+  medicareFacilityRate    Float?
+  medicareNonFacilityRate Float?
+  pricing                 ProviderPricing[]
 }
 
 model ProviderPricing {
