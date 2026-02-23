@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@libsql/client";
 import { PrismaClient } from "@prisma/client";
 import { PrismaLibSQL } from "@prisma/adapter-libsql";
 
@@ -15,6 +16,21 @@ export async function GET() {
     databaseUrl: dbUrl,
   };
 
+  // Test 1: Raw libsql client
+  try {
+    const client = createClient({
+      url: tursoUrl!,
+      authToken: tursoToken,
+    });
+    const result = await client.execute("SELECT COUNT(*) as cnt FROM Provider");
+    info.rawLibsqlCount = result.rows[0]?.cnt;
+    info.rawLibsqlOk = true;
+    client.close();
+  } catch (e) {
+    info.rawLibsqlError = e instanceof Error ? e.message : String(e);
+  }
+
+  // Test 2: Prisma with adapter
   try {
     const adapter = new PrismaLibSQL({
       url: tursoUrl!,
@@ -24,12 +40,12 @@ export async function GET() {
 
     const prisma = new PrismaClient({ adapter } as never);
     const count = await prisma.provider.count();
-    info.providerCount = count;
-    info.connectionOk = true;
+    info.prismaCount = count;
+    info.prismaOk = true;
     await prisma.$disconnect();
   } catch (e) {
-    info.error = e instanceof Error ? e.message : String(e);
-    info.errorStack = e instanceof Error ? e.stack?.split("\n").slice(0, 5) : undefined;
+    info.prismaError = e instanceof Error ? e.message : String(e);
+    info.prismaErrorName = e instanceof Error ? e.constructor.name : undefined;
   }
 
   return NextResponse.json(info);
