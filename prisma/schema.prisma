@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  createdAt     DateTime       @default(now())
+  insurancePlan InsurancePlan?
+}
+
+model InsurancePlan {
+  id                  String @id @default(cuid())
+  userId              String @unique
+  user                User   @relation(fields: [userId], references: [id])
+  carrier             String
+  planType            String
+  deductible          Float
+  deductibleRemaining Float
+  coinsurance         Float
+  oopMax              Float
+  oopRemaining        Float
+}
+
+model Provider {
+  id            String            @id @default(cuid())
+  name          String
+  location      String
+  facilityType  String
+  cmsStarRating Float
+  pricing       ProviderPricing[]
+}
+
+model Service {
+  id      String            @id @default(cuid())
+  name    String
+  cptCode String            @unique
+  pricing ProviderPricing[]
+}
+
+model ProviderPricing {
+  id             String   @id @default(cuid())
+  providerId     String
+  provider       Provider @relation(fields: [providerId], references: [id])
+  cptCode        String
+  service        Service  @relation(fields: [cptCode], references: [cptCode])
+  negotiatedRate Float
+
+  @@unique([providerId, cptCode])
+}
